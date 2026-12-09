@@ -104,6 +104,20 @@ The diagnostics are printed, not written: `main.ts` writes them to standard outp
 after it writes the board, so a run's log carries them and the output directory
 holds only the board, the data, the dashboard, the screenshots and the dossier.
 
+### Reading the run log
+
+The diagnostics block opens with the board summary in four sentences: the row
+count and watchlist coverage, the totals and the median row, the top-ten share
+with the confidence split, and the thin-data and single-chain counts with the
+fastest grower. After it comes the watchlist coverage line, which names every
+watchlist slug the board missed, or says none is missing; a run that misses a
+watchlist slug is a run to fix, not a board to hand in. Then the five fastest
+growers, each with its seven-day growth, then the five largest categories and the
+five largest chains, each with its row count and its implied value. Read the block
+top to bottom and it answers, in order: how much the board covers, how much it
+is worth, how concentrated that worth is, what is growing fastest, and where the
+rows live.
+
 ## Layout
 
 - `main.ts` — the scorer: reads the snapshot, writes the board, the dashboard data, the

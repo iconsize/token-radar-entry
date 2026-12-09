@@ -550,6 +550,18 @@ export interface BoardSummary {
   categories: number;
 }
 
+/** The watchlist slugs the board covers, and any it misses, for the run log. */
+export function watchlistCoverage(board: BoardRow[], snapshot: Snapshot): { covered: string[]; missing: string[] } {
+  const present = new Set(board.map((r) => r.slug));
+  const covered: string[] = [];
+  const missing: string[] = [];
+  for (const slug of snapshot.watchlist) {
+    if (present.has(slug)) covered.push(slug);
+    else missing.push(slug);
+  }
+  return { covered, missing };
+}
+
 /** The board reduced to its aggregates: totals, medians, coverage and confidence. */
 export function summarizeBoard(board: BoardRow[], snapshot: Snapshot): BoardSummary {
   const share = topTenShare(board);
@@ -558,9 +570,10 @@ export function summarizeBoard(board: BoardRow[], snapshot: Snapshot): BoardSumm
   const lower = values[Math.floor(values.length / 2) - 1] ?? 0;
   const median = values.length % 2 === 0 ? Math.round((middle + lower) / 2) : middle;
   const growers = fastestGrowers(board, 1);
+  const coverage = watchlistCoverage(board, snapshot);
   return {
     rows: board.length,
-    watchlist_covered: snapshot.watchlist.filter((s) => board.some((r) => r.slug === s)).length,
+    watchlist_covered: coverage.covered.length,
     total_tvl_usd: board.reduce((sum, r) => sum + r.tvl_usd, 0),
     total_implied_usd: board.reduce((sum, r) => sum + r.implied_value_usd, 0),
     median_implied_usd: median,

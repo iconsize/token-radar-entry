@@ -17,7 +17,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boardIssue, buildRadar, categoryBreakdown, chainBreakdown, dataScript, describeSummary, fastestGrowers, parseSnapshot, summarizeBoard } from './lib/model.ts';
+import { boardIssue, buildRadar, categoryBreakdown, chainBreakdown, dataScript, describeSummary, fastestGrowers, parseSnapshot, summarizeBoard, watchlistCoverage } from './lib/model.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -99,6 +99,11 @@ process.stdout.write(
 // are written above and never change for them.
 const summary = summarizeBoard(board, snapshot);
 for (const line of describeSummary(summary)) process.stdout.write(`${line}\n`);
+const coverage = watchlistCoverage(board, snapshot);
+process.stdout.write(
+  `board diagnostics: watchlist coverage ${coverage.covered.length} of ${snapshot.watchlist.length} slugs` +
+    (coverage.missing.length > 0 ? `, missing ${coverage.missing.join(', ')}\n` : ', none missing\n'),
+);
 const growers = fastestGrowers(board, 5);
 process.stdout.write(
   `board diagnostics: fastest growers ${growers.map((g) => `${g.slug} ${g.change_7d === null ? 'n/a' : `+${g.change_7d.toFixed(1)}%`}`).join(', ')}\n`,
