@@ -17,7 +17,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boardIssue, buildRadar, dataScript, parseSnapshot } from './lib/model.ts';
+import { boardIssue, buildRadar, categoryBreakdown, chainBreakdown, dataScript, describeSummary, fastestGrowers, parseSnapshot, summarizeBoard } from './lib/model.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -93,3 +93,23 @@ process.stdout.write(
     `token radar: top row ${top.slug} at $${top.implied_value_usd.toLocaleString('en-US')}, ${highConfidence} of ${board.length} rows high confidence\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (${dashboardFiles.length} files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
 );
+
+// The run log's diagnostics: the board's aggregates, its fastest growers and its shape by
+// category and by chain. These lines are only printed; the board and the dashboard's data
+// are written above and never change for them.
+const summary = summarizeBoard(board, snapshot);
+for (const line of describeSummary(summary)) process.stdout.write(`${line}\n`);
+const growers = fastestGrowers(board, 5);
+process.stdout.write(
+  `board diagnostics: fastest growers ${growers.map((g) => `${g.slug} ${g.change_7d === null ? 'n/a' : `+${g.change_7d.toFixed(1)}%`}`).join(', ')}\n`,
+);
+for (const share of categoryBreakdown(board).slice(0, 5)) {
+  process.stdout.write(
+    `board diagnostics: category ${share.category}: ${share.rows} rows, $${Math.round(share.tvl_usd / 1e6)}M TVL, $${Math.round(share.implied_usd / 1e6)}M implied\n`,
+  );
+}
+for (const share of chainBreakdown(board).slice(0, 5)) {
+  process.stdout.write(
+    `board diagnostics: chain ${share.chain}: ${share.rows} rows, $${Math.round(share.implied_usd / 1e6)}M implied\n`,
+  );
+}

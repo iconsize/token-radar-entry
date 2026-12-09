@@ -55,6 +55,55 @@ own inputs, a "why this rank" sentence and the protocol's farm plan, and a model
 stating the formula. The page recomputes each row from the snapshot figures and checks
 the number `board.json` carries.
 
+## Board diagnostics
+
+Every run also prints a diagnostics block to the log, from `lib/model.ts`. It never
+changes the board or the dashboard's data: it reads the finished board and reports
+what the run found, so a reader can check the ranking at a glance before opening the
+page.
+
+- **Board summary** (`summarizeBoard`): the row count, how many watchlist slugs the
+  board covers, the total TVL and total implied value it scored, the median implied
+  value of a row, the share of implied value the top ten rows hold, the confidence
+  split (high, medium, low), how many rows are thin-data, how many run on one chain,
+  the fastest grower, and how many categories the board spans.
+- **Fastest growers** (`fastestGrowers`): the rows with the strongest seven-day
+  growth, strongest first, with unreported growth left out. The run log prints the
+  top five with their growth figures.
+- **Row flags** (`rowFlags`): one row's quality flags, from the gaps in the
+  snapshot's own record. `thin-data` means the snapshot reported neither growth nor
+  age, so the row's implied value leans on TVL alone. `single-chain` means the
+  protocol runs on one chain only, so its distribution is narrow. `young` means it
+  was listed less than half a year ago, so its age term is still small. `top-heavy`
+  marks a row in the top ten of a board where the top ten already hold most of the
+  implied value.
+- **Top-ten share** (`topTenShare`): the share of the board's implied value its top
+  ten rows hold, between 0 and 1. A board whose top ten hold nearly everything is
+  carried by a few names; a board whose share is low spreads its value widely.
+- **Category and chain breakdowns** (`categoryBreakdown`, `chainBreakdown`): the
+  board grouped by category and by first chain, most rows first, with each group's
+  row count, TVL and implied value. The run log prints the top five of each.
+- **Plain sentences** (`describeSummary`): the summary as four plain sentences in
+  the run log, so the diagnostics read without opening the board.
+
+### How to read the flags
+
+Start with the top-ten share: when it is high, the board's answer is really the
+answer of its first few rows, and the rows below them matter less than their ranks
+suggest. When it is low, the ranking is doing more work across the whole board.
+Then look at the thin-data count. A thin-data row is not a bad row, it is a row
+the snapshot says little about: its implied value comes mostly from its TVL, so
+treat its rank as a starting point and check the protocol before farming it. A
+young row is the same kind of caution in the other direction: the protocol has
+not had time to earn the age term, so a high rank for a young row is mostly TVL
+and growth speaking. Single-chain rows are narrower bets than multi-chain ones
+at the same implied value. None of the flags removes a row from the board; they
+are there so the ranking can be read with its uncertainty attached.
+
+The diagnostics are printed, not written: `main.ts` writes them to standard output
+after it writes the board, so a run's log carries them and the output directory
+holds only the board, the data, the dashboard, the screenshots and the dossier.
+
 ## Layout
 
 - `main.ts` — the scorer: reads the snapshot, writes the board, the dashboard data, the

@@ -91,6 +91,33 @@ export function confidenceOf(p: SnapshotProtocol, age: number | null): Confidenc
   return 'low';
 }
 
+/** A quality flag on one board row, from the gaps in the snapshot's own record. */
+export type RowFlag = 'thin-data' | 'single-chain' | 'young' | 'top-heavy';
+
+/**
+ * The flags one row carries. Thin data means the snapshot reported neither growth nor
+ * age, so the row's implied value leans on TVL alone. Single chain means the protocol
+ * runs on one chain only, so its distribution is narrow. Young means it was listed
+ * less than half a year ago, so its age term is still small. Top-heavy marks a row in
+ * the top ten of a board where the top ten already hold most of the implied value.
+ */
+export function rowFlags(row: BoardRow, topTenShare: number): RowFlag[] {
+  const flags: RowFlag[] = [];
+  if (row.change_7d === null && row.age_days === null) flags.push('thin-data');
+  if (row.chains.length <= 1) flags.push('single-chain');
+  if (row.age_days !== null && row.age_days < 180) flags.push('young');
+  if (row.rank <= 10 && topTenShare > 0.5) flags.push('top-heavy');
+  return flags;
+}
+
+/** The share of the board's implied value its top ten rows hold, between 0 and 1. */
+export function topTenShare(board: BoardRow[]): number {
+  const total = board.reduce((sum, r) => sum + r.implied_value_usd, 0);
+  if (total <= 0) return 0;
+  const top = board.slice(0, 10).reduce((sum, r) => sum + r.implied_value_usd, 0);
+  return top / total;
+}
+
 /** A farm step: the action, what it costs, and how long it takes. */
 export interface FarmStep {
   text: string;
@@ -454,6 +481,14 @@ export function liveRows(snapshot: Snapshot): LiveRow[] {
     }));
 }
 
+/** The rows with the strongest seven-day growth, strongest first, unreported growth left out. */
+export function fastestGrowers(board: BoardRow[], count: number): BoardRow[] {
+  return board
+    .filter((r) => r.change_7d !== null)
+    .sort((a, b) => (b.change_7d ?? 0) - (a.change_7d ?? 0) || a.rank - b.rank)
+    .slice(0, Math.max(0, count));
+}
+
 /** A board row's compact form for data.js, with the farm plan generated in the page. */
 export function radarRow(row: BoardRow, watchlist: Set<string>): RadarRow {
   return {
@@ -496,6 +531,106 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
     live,
   };
   return { board, radar };
+}
+
+/** The board's own aggregates, for the run log and the README's diagnostics. */
+export interface BoardSummary {
+  rows: number;
+  watchlist_covered: number;
+  total_tvl_usd: number;
+  total_implied_usd: number;
+  median_implied_usd: number;
+  top_ten_share: number;
+  high_confidence: number;
+  medium_confidence: number;
+  low_confidence: number;
+  thin_data_rows: number;
+  single_chain_rows: number;
+  fastest_grower: string | null;
+  categories: number;
+}
+
+/** The board reduced to its aggregates: totals, medians, coverage and confidence. */
+export function summarizeBoard(board: BoardRow[], snapshot: Snapshot): BoardSummary {
+  const share = topTenShare(board);
+  const values = board.map((r) => r.implied_value_usd).sort((a, b) => a - b);
+  const middle = values[Math.floor(values.length / 2)] ?? 0;
+  const lower = values[Math.floor(values.length / 2) - 1] ?? 0;
+  const median = values.length % 2 === 0 ? Math.round((middle + lower) / 2) : middle;
+  const growers = fastestGrowers(board, 1);
+  return {
+    rows: board.length,
+    watchlist_covered: snapshot.watchlist.filter((s) => board.some((r) => r.slug === s)).length,
+    total_tvl_usd: board.reduce((sum, r) => sum + r.tvl_usd, 0),
+    total_implied_usd: board.reduce((sum, r) => sum + r.implied_value_usd, 0),
+    median_implied_usd: median,
+    top_ten_share: share,
+    high_confidence: board.filter((r) => r.confidence === 'high').length,
+    medium_confidence: board.filter((r) => r.confidence === 'medium').length,
+    low_confidence: board.filter((r) => r.confidence === 'low').length,
+    thin_data_rows: board.filter((r) => rowFlags(r, share).includes('thin-data')).length,
+    single_chain_rows: board.filter((r) => rowFlags(r, share).includes('single-chain')).length,
+    fastest_grower: growers.length > 0 ? growers[0]!.slug : null,
+    categories: new Set(board.map((r) => r.category ?? 'Other')).size,
+  };
+}
+
+/** The summary as plain sentences for the run log. */
+export function describeSummary(summary: BoardSummary): string[] {
+  return [
+    `board diagnostics: ${summary.rows} rows, ${summary.watchlist_covered} watchlist slugs covered, ${summary.categories} categories`,
+    `board diagnostics: $${Math.round(summary.total_tvl_usd / 1e9)}B of TVL scored, $${Math.round(summary.total_implied_usd / 1e9)}B of implied value, median $${Math.round(summary.median_implied_usd / 1e6)}M a row`,
+    `board diagnostics: top ten hold ${(summary.top_ten_share * 100).toFixed(1)}% of implied value; confidence high ${summary.high_confidence}, medium ${summary.medium_confidence}, low ${summary.low_confidence}`,
+    `board diagnostics: ${summary.thin_data_rows} rows are thin-data, ${summary.single_chain_rows} run on one chain, fastest grower ${summary.fastest_grower ?? 'none reported'}`,
+  ];
+}
+
+/** One category's share of the board: rows, TVL and implied value. */
+export interface CategoryShare {
+  category: string;
+  rows: number;
+  tvl_usd: number;
+  implied_usd: number;
+}
+
+/** The board by category, most rows first, for the run log. */
+export function categoryBreakdown(board: BoardRow[]): CategoryShare[] {
+  const byCategory = new Map<string, CategoryShare>();
+  for (const row of board) {
+    const key = row.category ?? 'Other';
+    const found = byCategory.get(key);
+    if (found === undefined) {
+      byCategory.set(key, { category: key, rows: 1, tvl_usd: row.tvl_usd, implied_usd: row.implied_value_usd });
+    } else {
+      found.rows += 1;
+      found.tvl_usd += row.tvl_usd;
+      found.implied_usd += row.implied_value_usd;
+    }
+  }
+  return [...byCategory.values()].sort((a, b) => b.rows - a.rows || b.implied_usd - a.implied_usd);
+}
+
+/** One chain's share of the board, by the rows that name it first. */
+export interface ChainShare {
+  chain: string;
+  rows: number;
+  implied_usd: number;
+}
+
+/** The board by first chain, most rows first, for the run log. */
+export function chainBreakdown(board: BoardRow[]): ChainShare[] {
+  const byChain = new Map<string, ChainShare>();
+  for (const row of board) {
+    const chain = row.chains.length > 0 ? row.chains[0]! : 'no chain named';
+    const found = byChain.get(chain);
+    if (found === undefined) {
+      byChain.set(chain, { chain, rows: 1, implied_usd: row.implied_value_usd });
+    } else {
+      found.rows += 1;
+      found.implied_usd += row.implied_value_usd;
+    }
+  }
+  return [...byChain.values()].sort((a, b) => b.rows - a.rows || b.implied_usd - a.implied_usd);
 }
 
 /** The snapshot out of a file's text, refused unless it is the shape the model scores. */
