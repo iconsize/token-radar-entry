@@ -83,6 +83,10 @@ page.
 - **Category and chain breakdowns** (`categoryBreakdown`, `chainBreakdown`): the
   board grouped by category and by first chain, most rows first, with each group's
   row count, TVL and implied value. The run log prints the top five of each.
+- **Category leaders** (`categoryLeaders`): the best row of every category, best
+  rank first. The run log prints the first five. A category whose leader sits
+  far down the board is a category the ranking does not favour; a category whose
+  leader sits near the top is one the model thinks highly of.
 - **Plain sentences** (`describeSummary`): the summary as four plain sentences in
   the run log, so the diagnostics read without opening the board.
 
@@ -113,7 +117,8 @@ fastest grower. After it comes the watchlist coverage line, which names every
 watchlist slug the board missed, or says none is missing; a run that misses a
 watchlist slug is a run to fix, not a board to hand in. Then the five fastest
 growers, each with its seven-day growth, then the five largest categories and the
-five largest chains, each with its row count and its implied value. Read the block
+five largest chains, each with its row count and its implied value, and the five
+category leaders, each with its rank. Read the block
 top to bottom and it answers, in order: how much the board covers, how much it
 is worth, how concentrated that worth is, what is growing fastest, and where the
 rows live.

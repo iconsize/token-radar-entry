@@ -606,6 +606,28 @@ export interface CategoryShare {
   implied_usd: number;
 }
 
+/** One category's best row: the category's top-ranked protocol. */
+export interface CategoryLeader {
+  category: string;
+  slug: string;
+  name: string;
+  rank: number;
+  implied_usd: number;
+}
+
+/** The best row of every category, best rank first, for the run log. */
+export function categoryLeaders(board: BoardRow[]): CategoryLeader[] {
+  const best = new Map<string, CategoryLeader>();
+  for (const row of board) {
+    const key = row.category ?? 'Other';
+    const found = best.get(key);
+    if (found === undefined || row.rank < found.rank) {
+      best.set(key, { category: key, slug: row.slug, name: row.name, rank: row.rank, implied_usd: row.implied_value_usd });
+    }
+  }
+  return [...best.values()].sort((a, b) => a.rank - b.rank);
+}
+
 /** The board by category, most rows first, for the run log. */
 export function categoryBreakdown(board: BoardRow[]): CategoryShare[] {
   const byCategory = new Map<string, CategoryShare>();

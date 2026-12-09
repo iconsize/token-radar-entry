@@ -17,7 +17,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boardIssue, buildRadar, categoryBreakdown, chainBreakdown, dataScript, describeSummary, fastestGrowers, parseSnapshot, summarizeBoard, watchlistCoverage } from './lib/model.ts';
+import { boardIssue, buildRadar, categoryBreakdown, categoryLeaders, chainBreakdown, dataScript, describeSummary, fastestGrowers, parseSnapshot, summarizeBoard, watchlistCoverage } from './lib/model.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -116,5 +116,10 @@ for (const share of categoryBreakdown(board).slice(0, 5)) {
 for (const share of chainBreakdown(board).slice(0, 5)) {
   process.stdout.write(
     `board diagnostics: chain ${share.chain}: ${share.rows} rows, $${Math.round(share.implied_usd / 1e6)}M implied\n`,
+  );
+}
+for (const leader of categoryLeaders(board).slice(0, 5)) {
+  process.stdout.write(
+    `board diagnostics: category leader ${leader.category}: ${leader.name} at rank ${leader.rank}, $${Math.round(leader.implied_usd / 1e6)}M implied\n`,
   );
 }
